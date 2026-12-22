@@ -27,7 +27,13 @@ requires = ["uv_build>=0.11.7,<0.12.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
-dev = ["pytest>=9.1.1", "ruff>=0.16.9", "ty>=0.0.84", { include-group = "docs" }]
+dev = [
+    "presmod>=0.2.0",
+    "pytest>=9.1.1",
+    "ruff>=0.16.9",
+    "ty>=0.0.84",
+    { include-group = "docs" },
+]
 docs = ["markdown-pytest>=0.6.6", "mkdocstrings-python>=2.0.9", "zensical>=0.1.0"]
 bench = [
     "nlopt>=2.11.0",
@@ -53,9 +59,6 @@ ignore = [
     "F722",
     # Equinox modules are immutable, so a module instance is a safe default.
     "B008",
-    # Private modules and test files do not need module or package docstrings.
-    "D100",
-    "D104",
 ]
 
 [tool.ruff.lint.pydocstyle]
@@ -92,3 +95,31 @@ include = ["benchmarks/**", "src/aulax/_hessian.py"]
 
 [tool.ty.overrides.rules]
 unresolved-import = "ignore"
+
+[tool.presmod.lint]
+# These test files check a combination of modules, the benchmarks or an
+# assumption about a dependency, so no source module has the same name.
+exclude = [
+    "tests/test_benchmark_*.py",
+    "tests/test_differentiation.py",
+    "tests/test_newton_bounds.py",
+    "tests/test_nlopt_configuration.py",
+    "tests/test_optimistix_assumptions.py",
+    "tests/test_package.py",
+    "tests/test_problem_sets.py",
+    "tests/test_s2mpj*.py",
+    "tests/test_sparse_newton.py",
+    "tests/test_summary.py",
+]
+
+[tool.presmod.lint.rules]
+# The tests import the package as `alx`, and `presmod` does not find a reference
+# to an object through the package.
+PMC001 = "off"
+# Test functions are named after what they check, so docstrings add little.
+PMD003 = "off"
+PMD004 = "off"
+
+[tool.presmod.lint.per-path-rules]
+# The tests for `minimise` cover these modules.
+"src/aulax/_{inner,misc,solution}.py" = { PMT001 = "off" }

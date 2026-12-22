@@ -29,8 +29,8 @@ jobs:
           enable-cache: true
           python-version: ${{ matrix.python-version }}
 
-      # Sync the project and its dev group, which holds pytest, ruff, ty and
-      # markdown-pytest for running the docs examples.
+      # Sync the project and its dev group, which contains pytest, ruff, ty, presmod
+      # and markdown-pytest for running the docs examples.
       - name: Install dependencies
         run: uv sync
 
@@ -39,6 +39,9 @@ jobs:
 
       - name: Lint
         run: uv run ruff check
+
+      - name: Check the module conventions
+        run: uv run presmod check
 
       - name: Type check
         run: uv run ty check
