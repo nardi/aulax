@@ -1,9 +1,24 @@
+"""Contains the Lagrangian functions and the infeasibility measures.
+
+Each function computes its result from the evaluation of a problem at one point and the
+multipliers. The module contains only these formulas, and the algorithm that uses them
+is in `_minimise`.
+"""
+
 import jax
 import jax.numpy as jnp
 from jaxtyping import Scalar
 
 from ._misc import tree_max_norm, tree_sum
 from ._problem import Constraints, Evaluation
+
+
+__all__ = [
+    "augmented_lagrangian",
+    "kkt_infeasibility",
+    "lagrangian",
+    "penalty_infeasibility",
+]
 
 
 def augmented_lagrangian(

@@ -1,3 +1,10 @@
+"""Contains `LBFGS`, an inner minimiser that uses only gradients.
+
+The minimiser supports bounds on the variables, which the `optimistix.LBFGS` minimiser
+does not. The module contains the full algorithm, with its state, its secant pairs and
+its line search.
+"""
+
 from collections.abc import Callable
 from typing import Any, ClassVar
 
@@ -10,6 +17,9 @@ from jaxtyping import Array, Bool, Float, Int, PyTree, Scalar
 
 from ._bounds import Bounds
 from ._misc import tree_where
+
+
+__all__ = ["LBFGS", "LBFGSState"]
 
 
 VARIABLE_SCALING_OPTIONS = ("bounds", "none")
@@ -55,7 +65,7 @@ class _LBFGSHistory(eqx.Module):
     """
 
 
-class _LBFGSState(eqx.Module):
+class LBFGSState(eqx.Module):
     """The state of `LBFGS` between steps."""
 
     f_info: _LBFGSInfo
@@ -178,7 +188,7 @@ class LBFGS(optx.AbstractMinimiser):
         f_struct: jax.ShapeDtypeStruct,
         aux_struct: PyTree[jax.ShapeDtypeStruct],
         tags: frozenset[object],
-    ) -> _LBFGSState:
+    ) -> LBFGSState:
         """Return a state whose first step evaluates the function at `y` in the box."""
         flat_y, unravel = ravel_pytree(y)
         flat_bounds = self._flat_bounds(y, options)
@@ -186,7 +196,7 @@ class LBFGS(optx.AbstractMinimiser):
             flat_y = jnp.clip(flat_y, *flat_bounds)
         size = flat_y.size
         diagonal = jnp.zeros(size, flat_y.dtype) if self.diagonal else None
-        return _LBFGSState(
+        return LBFGSState(
             f_info=_LBFGSInfo(
                 f=jnp.zeros((), f_struct.dtype), grad=jax.tree.map(jnp.zeros_like, y)
             ),
@@ -267,9 +277,9 @@ class LBFGS(optx.AbstractMinimiser):
         y: PyTree[Float[Array, "..."]],
         args: PyTree,
         options: dict[str, Any],
-        state: _LBFGSState,
+        state: LBFGSState,
         tags: frozenset[object],
-    ) -> tuple[PyTree[Float[Array, "..."]], _LBFGSState, PyTree]:
+    ) -> tuple[PyTree[Float[Array, "..."]], LBFGSState, PyTree]:
         """Evaluate the trial point, accept or reject it, and plan the next trial.
 
         Like the optimistix minimisers, this returns the aux output of `y`, and
@@ -512,7 +522,7 @@ class LBFGS(optx.AbstractMinimiser):
         accepted_gradient = new_gradient if scale is None else new_gradient / scale
         aux = tree_where(accept, trial_aux, state.aux)
         new_y = unravel(new_flat)
-        new_state = _LBFGSState(
+        new_state = LBFGSState(
             f_info=_LBFGSInfo(f=new_value, grad=unravel(accepted_gradient)),
             aux=aux,
             y_eval=unravel(next_flat),
@@ -533,7 +543,7 @@ class LBFGS(optx.AbstractMinimiser):
         y: PyTree[Float[Array, "..."]],
         args: PyTree,
         options: dict[str, Any],
-        state: _LBFGSState,
+        state: LBFGSState,
         tags: frozenset[object],
     ) -> tuple[Bool[Array, ""], optx.RESULTS]:
         """Return whether the minimiser has converged."""
@@ -546,7 +556,7 @@ class LBFGS(optx.AbstractMinimiser):
         aux: PyTree,
         args: PyTree,
         options: dict[str, Any],
-        state: _LBFGSState,
+        state: LBFGSState,
         tags: frozenset[object],
         result: optx.RESULTS,
     ) -> tuple[PyTree[Float[Array, "..."]], PyTree, dict[str, Any]]:

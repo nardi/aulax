@@ -1,3 +1,9 @@
+"""Contains `Newton`, an inner minimiser that uses the exact Hessian.
+
+The module contains the trust region and the bounds on the variables. The representation
+of the Hessian and the linear algebra for a step are in `_hessian`.
+"""
+
 from collections.abc import Callable
 from typing import Any, ClassVar
 
@@ -8,8 +14,11 @@ import optimistix as optx
 from jax.flatten_util import ravel_pytree
 from jaxtyping import Array, Bool, Float, PyTree, Scalar
 
-from ._hessian import AutoHessian, HessianStrategy, PreparedHessian, _DensePrepared
+from ._hessian import AutoHessian, DensePrepared, HessianStrategy, PreparedHessian
 from ._misc import tree_where
+
+
+__all__ = ["Newton"]
 
 
 class _Prepared:
@@ -220,7 +229,7 @@ class Newton(optx.AbstractMinimiser):
         def scalar(flat: Array) -> Scalar:
             return fn(unravel(flat), args)[0]
 
-        if isinstance(prepared, _DensePrepared):
+        if isinstance(prepared, DensePrepared):
             f_eval, aux_eval, gradient_eval, hessian_eval = prepared.evaluate_fused(
                 with_aux, flat_eval
             )

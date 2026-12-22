@@ -1,3 +1,10 @@
+"""Contains the update rules that the solver applies between inner solves.
+
+The rules set the multipliers, the penalty and the tolerance of the next inner solve.
+Each kind of rule has a protocol and one implementation, so a user can replace each rule
+separately.
+"""
+
 from typing import Protocol
 
 import equinox as eqx
@@ -7,6 +14,16 @@ from jaxtyping import Array, Bool, DTypeLike, Scalar
 
 from ._misc import dtype_default, tree_any, tree_full_like, tree_max_norm, tree_sum
 from ._problem import Constraints, Evaluation
+
+
+__all__ = [
+    "AlgencanPenaltyUpdate",
+    "GeometricToleranceSchedule",
+    "MultiplierUpdate",
+    "PenaltyUpdate",
+    "SafeguardedMultiplierUpdate",
+    "ToleranceSchedule",
+]
 
 
 def _constraint_dtype(evaluation: Evaluation) -> DTypeLike:

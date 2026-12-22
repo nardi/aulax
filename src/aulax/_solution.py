@@ -1,3 +1,9 @@
+"""Contains `Solution`, the return type of `minimise`.
+
+The module also contains the statistics and the result codes in a solution. These types
+are separate from `_minimise` because they describe the result and not the algorithm.
+"""
+
 from typing import Generic
 
 import equinox as eqx
@@ -6,6 +12,9 @@ from jaxtyping import Array, Int, Scalar
 
 from ._bounds import Bounds
 from ._problem import Aux, Constraints, State, Y
+
+
+__all__ = ["RESULTS", "Solution", "Statistics"]
 
 
 # Equinox enumerations gain new items through subclassing, the same way

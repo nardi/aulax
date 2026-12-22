@@ -1,3 +1,10 @@
+"""Contains `Bounds`, a box on the variables of a problem, and `BoundedProblem`.
+
+`BoundedProblem` adds the bounds to the inequality constraints for a minimiser that does
+not support bounds. Both classes are in one module because they are the two
+representations of the same box.
+"""
+
 from typing import Any
 
 import equinox as eqx
@@ -6,6 +13,9 @@ import jax.numpy as jnp
 from jaxtyping import Array, Bool, Float, PyTree
 
 from ._problem import Constraints, Evaluation, ProblemFunction
+
+
+__all__ = ["BoundedProblem", "Bounds"]
 
 
 class Bounds(eqx.Module):

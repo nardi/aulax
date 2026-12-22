@@ -1,3 +1,10 @@
+"""Contains the interfaces between the solver loop and the inner minimiser.
+
+`InnerStateAccess` reads the state of an inner minimiser, and `InnerStoppingRule`
+decides when an inner solve ends. The loop in `_minimise` uses only these interfaces, so
+it does not depend on the state class of one minimiser.
+"""
+
 from typing import Protocol
 
 import equinox as eqx
@@ -6,9 +13,18 @@ import jax.numpy as jnp
 import lineax as lx
 from jaxtyping import Array, Bool, PyTree, Scalar
 
-from ._lbfgs import _LBFGSState
+from ._lbfgs import LBFGSState
 from ._misc import tree_max_norm, tree_where
 from ._problem import Evaluation
+
+
+__all__ = [
+    "GradientStopping",
+    "InnerStateAccess",
+    "InnerStoppingRule",
+    "MinimiserStopping",
+    "OptimistixStateAccess",
+]
 
 
 class InnerStateAccess(Protocol):
@@ -133,7 +149,7 @@ class OptimistixStateAccess(eqx.Module):
         """
         if self.hessian_reuse == "reset":
             return new_state
-        if isinstance(new_state, _LBFGSState):
+        if isinstance(new_state, LBFGSState):
             return self._transfer_history(old_state, new_state, penalty_ratio)
         function_info = getattr(new_state, "f_info", None)
         names = [
@@ -174,10 +190,10 @@ class OptimistixStateAccess(eqx.Module):
 
     def _transfer_history(
         self,
-        old_state: _LBFGSState,
-        new_state: _LBFGSState,
+        old_state: LBFGSState,
+        new_state: LBFGSState,
         penalty_ratio: Scalar,
-    ) -> _LBFGSState:
+    ) -> LBFGSState:
         """Return `new_state` with the secant pairs of `old_state` as its history.
 
         `"keep"` always uses the pairs of `old_state`. The other choices use them

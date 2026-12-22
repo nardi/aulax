@@ -53,4 +53,41 @@ from ._updates import (
 )
 
 
+__all__ = [
+    "LBFGS",
+    "RESULTS",
+    "AlgencanPenaltyUpdate",
+    "AugmentedLagrangian",
+    "AutoHessian",
+    "Bounds",
+    "Constraints",
+    "DenseHessian",
+    "Evaluation",
+    "GeometricToleranceSchedule",
+    "GradientScaling",
+    "GradientStopping",
+    "HessianStrategy",
+    "IdentityPreconditioner",
+    "InnerStateAccess",
+    "InnerStoppingRule",
+    "JacobiPreconditioner",
+    "MatrixFreeHessian",
+    "MinimiserStopping",
+    "MultiplierUpdate",
+    "Newton",
+    "OptimistixStateAccess",
+    "PenaltyUpdate",
+    "Preconditioner",
+    "ProblemFunction",
+    "ProblemScaling",
+    "ProblemSparsity",
+    "SafeguardedMultiplierUpdate",
+    "Scaling",
+    "Solution",
+    "SparseHessian",
+    "Statistics",
+    "ToleranceSchedule",
+    "minimise",
+]
+
 __version__ = importlib.metadata.version("aulax")
