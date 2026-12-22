@@ -34,6 +34,8 @@ solution = alx.minimise(problem, solver, jnp.zeros(2), jnp.array([2.0, 1.0]))
 print(solution.value, solution.multipliers)
 ```
 
+Bounds on the variables are passed separately, as in `alx.minimise(..., bounds=alx.Bounds(lower=0.0, upper=1.0))`. The default inner minimiser is `alx.Newton`, which uses exact Hessians. `alx.LBFGS` uses gradients only. Both keep every iterate inside the bounds.
+
 ## Why?
 
 SciPy's constrained methods run on the CPU, one problem at a time, and you can't differentiate through them. optimistix runs on accelerators and differentiates, but it has no constraints. aulax fills that gap for general nonlinear problems:
