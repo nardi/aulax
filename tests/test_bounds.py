@@ -778,3 +778,71 @@ def test_bounds_are_expanded_against_y0_and_clipped():
     np.testing.assert_allclose(bounds.clip(jnp.array([-1.0, 5.0])), [0.0, 2.0])
     assert bool(bounds.is_ordered())
     assert not bool(alx.Bounds(lower=2.0, upper=jnp.array([1.0, 3.0])).is_ordered())
+
+
+@pytest.mark.parametrize("field", ["lower", "upper"])
+def test_one_sided_bounds_with_nan_are_not_ordered(field: str):
+    assert bool(alx.Bounds(**{field: jnp.array([0.0, jnp.inf])}).is_ordered())
+    assert not bool(alx.Bounds(**{field: jnp.array([0.0, jnp.nan])}).is_ordered())
+
+
+@pytest.mark.parametrize("variable_scaling", ["bounds", "none"])
+def test_lbfgs_solution_near_a_bound_is_moved_onto_it(variable_scaling: str):
+    # The start is closer to the active bound than the tolerance within which
+    # `LBFGS` fixes a variable.
+    def objective(y, args, state):
+        return alx.Evaluation(objective=(y + 1.0) ** 2)
+
+    solver = alx.AugmentedLagrangian(inner=alx.LBFGS(variable_scaling=variable_scaling))
+
+    def solve(lower):
+        return alx.minimise(
+            objective,
+            solver,
+            jnp.array(5e-9),
+            bounds=alx.Bounds(lower=lower, upper=3.0),
+        )
+
+    solution = solve(0.0)
+    assert solution.value == 0.0
+    assert solution.bound_multipliers is not None
+    np.testing.assert_allclose(solution.bound_multipliers.lower, 2.0)
+    np.testing.assert_allclose(jax.grad(lambda lower: solve(lower).value)(0.0), 1.0)
+
+
+@pytest.mark.parametrize("variable_scaling", ["bounds", "none"])
+def test_lbfgs_bound_multipliers_match_newton_on_random_boxes(variable_scaling: str):
+    # With widths that are not powers of two, a bound that is divided by the width
+    # and multiplied by it again can differ from the bound by a rounding error.
+    generator = np.random.default_rng(0)
+    factors = generator.normal(size=(100, 5, 5))
+    matrices = jnp.asarray(factors @ factors.transpose(0, 2, 1) + 0.1 * np.eye(5))
+    targets = jnp.asarray(5.0 * generator.normal(size=(100, 5)))
+    widths = 10.0 ** generator.uniform(-1.0, 1.5, size=(100, 5))
+    lower = -widths * generator.uniform(size=(100, 5))
+    bounds = alx.Bounds(jnp.asarray(lower), jnp.asarray(lower + widths))
+    start = jnp.asarray(generator.normal(size=(100, 5)))
+
+    def objective(y, args, state):
+        matrix, target = args
+        return alx.Evaluation(objective=0.5 * y @ matrix @ y - target @ y)
+
+    def solve_batch(inner):
+        solver = alx.AugmentedLagrangian(inner=inner)
+        return jax.jit(
+            jax.vmap(
+                lambda args, bounds, y0: alx.minimise(
+                    objective, solver, y0, args, bounds=bounds
+                )
+            )
+        )((matrices, targets), bounds, start)
+
+    solution = solve_batch(alx.LBFGS(variable_scaling=variable_scaling))
+    reference = solve_batch(alx.Newton())
+    np.testing.assert_allclose(solution.value, reference.value, atol=1e-5)
+    for multipliers, expected in zip(
+        jax.tree.leaves(solution.bound_multipliers),
+        jax.tree.leaves(reference.bound_multipliers),
+        strict=True,
+    ):
+        np.testing.assert_allclose(multipliers, expected, atol=1e-3)

@@ -246,6 +246,25 @@ def test_boxes_of_very_different_widths(variable_scaling: str):
     assert solution.value[2] == 1.0
 
 
+@pytest.mark.parametrize("width", [1e6, 1e10, 1e12, 1e20])
+def test_very_wide_boxes_do_not_stop_the_solve_early(width: float):
+    bounds = alx.Bounds(lower=-width, upper=width)
+    solution = solve_with_bounds(
+        rosenbrock, alx.LBFGS(), jnp.array([-1.2, 5.0]), bounds
+    )
+    np.testing.assert_allclose(solution.value, [1.0, 1.0], atol=1e-6)
+
+
+def test_wide_box_does_not_fix_variables_far_from_the_bound():
+    # The first variable starts at 1e-3, which is 1e-9 of the box width.
+    def function(y, args):
+        return (y[0] - 5e-4) ** 2 + (y[1] - 0.3) ** 2, None
+
+    bounds = alx.Bounds(lower=0.0, upper=jnp.array([1e6, 1.0]))
+    solution = solve_with_bounds(function, alx.LBFGS(), jnp.array([1e-3, 0.9]), bounds)
+    np.testing.assert_allclose(solution.value, [5e-4, 0.3], atol=1e-6)
+
+
 def test_variable_scaling_must_be_known():
     with pytest.raises(ValueError, match="variable_scaling"):
         alx.LBFGS(variable_scaling="width")

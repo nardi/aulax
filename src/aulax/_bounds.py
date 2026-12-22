@@ -13,8 +13,12 @@ class Bounds(eqx.Module):
 
     Each field is `None` or a pytree whose leaves are scalars or arrays that
     broadcast to the leaves of `y`. A `None` field and an infinite entry both mean
-    that there is no bound. The bounds are not part of the augmented Lagrangian,
-    and every iterate of the inner minimiser is inside the box.
+    that there is no bound.
+
+    An inner minimiser whose class has `supports_bounds` set evaluates only points
+    inside the box, and the bounds are then not part of the augmented Lagrangian.
+    For any other minimiser, `minimise` adds the finite bounds to the inequality
+    constraints, so an iterate can be outside the box.
     """
 
     lower: PyTree[Float[Array, "..."]] | None = None
@@ -54,11 +58,13 @@ class Bounds(eqx.Module):
     def is_ordered(self) -> Bool[Array, ""]:
         """Return whether every lower bound is at most the matching upper bound.
 
-        This is true when one of the fields is `None`, and false if a bound is
-        not a number.
+        This is false if a bound is not a number, also when the other field is
+        `None`.
         """
         if self.lower is None or self.upper is None:
-            return jnp.array(True)
+            leaves = jax.tree.leaves((self.lower, self.upper))
+            is_number = [jnp.all(jnp.invert(jnp.isnan(leaf))) for leaf in leaves]
+            return jnp.all(jnp.array(is_number))
         comparisons = jax.tree.map(
             lambda lower, upper: jnp.all(jnp.asarray(lower) <= jnp.asarray(upper)),
             self.lower,

@@ -119,8 +119,10 @@ class LBFGS(optx.AbstractMinimiser):
     """How the variables are scaled, which is `"bounds"` or `"none"`.
 
     With `"bounds"`, a variable with two finite bounds is divided by the width of
-    its box, and the others by one. The scale is computed from `options["bounds"]`
-    when the state is created. `"none"` divides by one everywhere.
+    its box, and the others by one. A box wider than `eps ** -0.5`, where `eps` is
+    the machine epsilon of the dtype, counts as unbounded here. The scale is
+    computed from `options["bounds"]` when the state is created. `"none"` divides
+    by one everywhere.
     """
     diagonal: bool = eqx.field(default=False, static=True)
     """Whether the initial inverse Hessian is a diagonal fitted to the secant pairs.
@@ -154,12 +156,17 @@ class LBFGS(optx.AbstractMinimiser):
     def _variable_scale(
         self, flat_bounds: tuple[Array, Array] | None
     ) -> Float[Array, " size"] | None:
-        """Return the box widths as scale factors, with one for unbounded variables."""
+        """Return the box widths as scale factors, with one for unbounded variables.
+
+        A width above `eps ** -0.5` also gives a factor of one. The stopping tests
+        and the shortest step of the line search are relative to the scale, so with
+        a very large scale the minimiser could stop far from a solution.
+        """
         if flat_bounds is None or self.variable_scaling == "none":
             return None
         lower, upper = flat_bounds
         width = upper - lower
-        usable = jnp.isfinite(width) & (width > 0)
+        usable = (width > 0) & (width <= jnp.finfo(width.dtype).eps ** -0.5)
         return jnp.where(usable, width, 1.0)
 
     def init(
@@ -278,13 +285,9 @@ class LBFGS(optx.AbstractMinimiser):
             return flat if scale is None else flat / scale
 
         def to_original(scaled: Array) -> Array:
-            """Return the variables for a scaled point, inside the box."""
+            """Return the variables for a scaled point, clipped into the box."""
             flat = scaled if scale is None else scaled * scale
-            if flat_bounds is None:
-                return flat
-            # The clip is applied outside the gradient so that a variable exactly
-            # at a bound keeps the full derivative instead of half of it.
-            return flat + jax.lax.stop_gradient(jnp.clip(flat, *flat_bounds) - flat)
+            return flat if flat_bounds is None else jnp.clip(flat, *flat_bounds)
 
         scaled_box = (
             None
@@ -299,13 +302,18 @@ class LBFGS(optx.AbstractMinimiser):
             step_to_box = jnp.clip(point - gradient, *scaled_box)
             return jnp.max(jnp.abs(step_to_box - point))
 
-        def scaled_function(scaled_point: Array) -> tuple[Scalar, PyTree]:
-            return fn(unravel(to_original(scaled_point)), args)
+        def flat_function(flat: Array) -> tuple[Scalar, PyTree]:
+            return fn(unravel(flat), args)
 
+        # The trial point is already inside the box. The function is evaluated at
+        # the variables themselves, because the product of a scaled bound and the
+        # scale can differ from the bound by a rounding error.
         scaled_trial = to_scaled(flat_trial)
         (trial_value, trial_aux), trial_gradient = jax.value_and_grad(
-            scaled_function, has_aux=True
-        )(scaled_trial)
+            flat_function, has_aux=True
+        )(flat_trial)
+        if scale is not None:
+            trial_gradient = trial_gradient * scale
         scaled_point = to_scaled(flat_y)
         previous_info = state.f_info
         old_value = previous_info.f
@@ -385,27 +393,34 @@ class LBFGS(optx.AbstractMinimiser):
             diagonal_denominator=diagonal_denominator,
         )
 
+        new_flat = jnp.where(accept, flat_trial, flat_y)
         new_scaled_point = jnp.where(accept, scaled_trial, scaled_point)
         new_value = jnp.where(accept, trial_value, old_value)
         new_gradient = jnp.where(accept, trial_gradient, old_gradient)
 
-        if scaled_box is None:
+        if flat_bounds is None:
             free = None
             masked_gradient = new_gradient
+            nearest_bound = new_flat
+            on_bounds = jnp.array(True)
         else:
-            scaled_lower, scaled_upper = scaled_box
+            lower, upper = flat_bounds
             # A variable is treated as fixed when it is at a bound and the negative
             # gradient points out of the box. Variables within `bound_tolerance`
-            # of a bound count as being at the bound.
+            # of a bound count as being at the bound, and the next trial point sets
+            # them to the bound. The tolerance is at most 1e-8 in the original
+            # variables, so that a wide box does not fix variables far from a bound.
             bound_tolerance = jnp.minimum(
                 1e-8, projected_gradient_size(new_scaled_point, new_gradient)
             )
-            fixed_at_bound = (
-                (new_scaled_point <= scaled_lower + bound_tolerance)
-                & (new_gradient > 0)
-            ) | (
-                (new_scaled_point >= scaled_upper - bound_tolerance)
-                & (new_gradient < 0)
+            if scale is not None:
+                bound_tolerance = jnp.minimum(bound_tolerance * scale, 1e-8)
+            fixed_at_lower = (new_flat <= lower + bound_tolerance) & (new_gradient > 0)
+            fixed_at_upper = (new_flat >= upper - bound_tolerance) & (new_gradient < 0)
+            fixed_at_bound = fixed_at_lower | fixed_at_upper
+            nearest_bound = jnp.where(fixed_at_lower, lower, upper)
+            on_bounds = jnp.all(
+                jnp.invert(fixed_at_bound) | (new_flat == nearest_bound)
             )
             free = jnp.invert(fixed_at_bound)
             masked_gradient = jnp.where(free, new_gradient, 0.0)
@@ -474,6 +489,8 @@ class LBFGS(optx.AbstractMinimiser):
         )
         step_length = jnp.where(accept | restart, 1.0, shrunk_length)
         next_flat = to_original(new_scaled_point + step_length * direction)
+        if free is not None:
+            next_flat = jnp.where(free, next_flat, nearest_bound)
 
         y_scale = self.atol + self.rtol * jnp.abs(scaled_trial)
         f_scale = self.atol + self.rtol * jnp.abs(trial_value)
@@ -484,14 +501,17 @@ class LBFGS(optx.AbstractMinimiser):
         stationary = (
             projected_gradient_size(new_scaled_point, new_gradient) <= self.atol
         )
+        # The multipliers of the bounds are computed from the variables that are
+        # exactly at a bound, so the minimiser takes another step when a fixed
+        # variable is only near its bound.
         converged = jnp.invert(state.first_step) & (
-            (accept & ((small_step & full_step) | stationary))
+            (accept & on_bounds & ((small_step & full_step) | stationary))
             | (stalled & jnp.invert(restart))
         )
 
         accepted_gradient = new_gradient if scale is None else new_gradient / scale
         aux = tree_where(accept, trial_aux, state.aux)
-        new_y = unravel(to_original(new_scaled_point))
+        new_y = unravel(new_flat)
         new_state = _LBFGSState(
             f_info=_LBFGSInfo(f=new_value, grad=unravel(accepted_gradient)),
             aux=aux,
