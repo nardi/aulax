@@ -4,15 +4,15 @@ This page explains the method behind aulax, starting from the basics of constrai
 
 ## The problem
 
-When doing constrained optimization, we'd like to solve a problem of the form:
+When doing constrained optimization, we would like to solve a problem of the form:
 
 $$
 \min_y f(y) \quad \text{subject to} \quad h(y) = 0, \quad g(y) \le 0.
 $$
 
-Here $f$ is the objective, and $h$ and $g$ return the equality and inequality residuals, one value per constraint. The points that satisfy all constraints form the feasible set, and we are looking for the lowest point of $f$ within that set. Usually the lowest point of $f$ overall lies outside it, which is why an unconstrained minimiser can't be used directly.
+Here $f$ is the objective, and $h$ and $g$ return the equality and inequality residuals, one value per constraint. The points that satisfy all constraints form the feasible set, and we are looking for the lowest point of $f$ within that set. Usually the lowest point of $f$ overall lies outside it, which is why an unconstrained minimiser cannot be used directly.
 
-Let's first look at equality constraints only. At a solution $y^*$, we can't lower $f$ by moving along the constraints, so the gradient of $f$ has to point straight across them. In other words, it is a combination of the constraint gradients:
+We first look at equality constraints only. At a solution $y^*$, we cannot lower $f$ by moving along the constraints, so the gradient of $f$ has to point straight across them. In other words, it is a combination of the constraint gradients:
 
 $$
 \nabla f(y^*) + \nabla h(y^*)^\top \lambda^* = 0.
@@ -32,7 +32,7 @@ There are two classic ways to turn the constrained problem into an unconstrained
    $$
    The condition above is then $\nabla_y L = 0$, together with $h = 0$.
 
-The penalty method has the drawback that the minimizer of the penalty function never quite satisfies the constraints. Setting its gradient to zero gives $\nabla f + \rho \nabla h^\top h = 0$, and comparing this with the condition above shows that $\rho \, h \approx \lambda^*$. The violation is therefore about $\lambda^* / \rho$, and it only goes to zero as $\rho$ goes to infinity. A large $\rho$ makes the function very steep across the constraints and flat along them, which is hard for any minimiser. The Lagrangian, on the other hand, has the right stationary point, but the solution is generally a saddle point of $L$ and not a minimum, so we can't find it by minimizing.
+The penalty method has the drawback that the minimizer of the penalty function never quite satisfies the constraints. Setting its gradient to zero gives $\nabla f + \rho \nabla h^\top h = 0$, and comparing this with the condition above shows that $\rho \, h \approx \lambda^*$. The violation is therefore about $\lambda^* / \rho$, and it only goes to zero as $\rho$ goes to infinity. A large $\rho$ makes the function very steep across the constraints and flat along them, which is hard for any minimiser. The Lagrangian, on the other hand, has the right stationary point, but the solution is generally a saddle point of $L$ and not a minimum, so we cannot find it by minimizing.
 
 ## The augmented Lagrangian method
 
@@ -122,7 +122,7 @@ which is small when the constraints hold and inactive constraints have small mul
 
 - `growth_factor` is $\gamma$, by default 10, and 100 when the inner minimiser is `LBFGS`. A larger value reaches a sufficient penalty in fewer outer iterations, but it can make the penalty larger than needed, which makes the inner problems harder.
 - `decrease_factor` is $\tau$, by default 0.5. It is the required reduction of $V$ from one outer iteration to the next. A smaller value asks for faster progress, so the penalty grows more often.
-- `initial_value` is the penalty for the first inner solve. By default it is computed with the formula of Birgin and Martínez, $\rho_0 = 10 \max(1, \lvert f \rvert) / \max(1, \frac{1}{2} \lVert h \rVert^2 + \frac{1}{2} \lVert \max(0, g) \rVert^2)$ at `y0`, clipped to $[10^{-8}, 10^{8}]$. This makes the objective and the initial violation about equally large in the augmented Lagrangian. When `y0` is nearly feasible and the objective is large, the formula can give a higher value than needed, and a fixed value like 1 can be faster. For `LBFGS`, the default is a fixed initial penalty of 10.
+- `initial_value` is the penalty for the first inner solve. By default it is computed with the formula of Birgin and Martínez, $\rho_0 = 10 \max(1, \lvert f \rvert) / \max(1, \frac{1}{2} \lVert h \rVert^2 + \frac{1}{2} \lVert \max(0, g) \rVert^2)$ at `y0`, clipped to $[1, 10^{8}]$. This makes the objective and the initial violation about equally large in the augmented Lagrangian. When `y0` is nearly feasible and the objective is large, the formula can give a higher value than needed, and a fixed value like 1 can be faster. For `LBFGS`, the default is a fixed initial penalty of 10.
 - `maximum_value` caps the penalty, by default at $10^{12}$ in float64 and $10^{6}$ in float32. When the penalty is at its cap and the infeasibility stops decreasing, the solve ends with `RESULTS.infeasible`. With a lower cap, infeasible problems are detected sooner, and with a higher one, badly scaled problems can use larger penalties.
 - `per_constraint=True` gives every constraint element its own penalty, which grows based on that element alone. This helps when constraints have very different scales, since one hard constraint no longer raises the penalty on all the others.
 - `penalty_freeze_factor` stops the penalty from growing once the infeasibility is within this multiple of `feasibility_tolerance`. The multipliers are still updated while the penalty is fixed, and they converge without further penalty growth. The default is 10 for `Newton` and 0.1 for other minimisers, including `LBFGS`. On the Hock-Schittkowski problems, the factor of 10 fixed the one failure that the tighter feasibility tolerance caused.
@@ -148,7 +148,7 @@ The solve stops when the inner tolerance has reached its final value, and the la
 
 ## Comparison with IPOPT and NLopt
 
-IPOPT [6] is an interior point method. It replaces the one-sided penalty with a barrier, and it solves one Newton system for the primal and dual variables at each iteration. aulax uses the augmented Lagrangian instead, which has two disadvantages. Each multiplier update starts a new inner solve. Because of the kink of the one-sided penalty, the trust-region Newton steps also shrink whenever a constraint crosses its shifted boundary [7]. In return, aulax never forms a KKT matrix, so its memory use is proportional to the number of variables and constraints.
+IPOPT [6] is an interior point method. It replaces the one-sided penalty with a barrier, and it solves one Newton system for the primal and dual variables at each iteration. aulax uses the augmented Lagrangian instead, which has two disadvantages. Each multiplier update starts a new inner solve. Because of the kink of the one-sided penalty, the trust-region Newton steps also shrink whenever a constraint crosses its shifted boundary [7]. In return, aulax never forms a KKT matrix during the solve. With `LBFGS` or the matrix-free mode of `Newton`, its memory use is proportional to the number of variables and constraints. The dense mode of `Newton` stores the Hessian of $L_\rho$, which uses $n^2$ memory for $n$ variables.
 
 The benchmarks compare solvers with performance profiles [8]. The numbers below come from the 49 Hock-Schittkowski problems in `benchmarks/problems`. The default for `Newton` stops at a feasibility of $10^{-8}$. On these problems it has no violation above $10^{-8}$ and one objective error above $10^{-6}$ (relative), and the geometric mean of the evaluations of IPOPT is 0.39 times that of aulax. IPOPT has two violations above $10^{-8}$ and one objective error above $10^{-6}$ on the same problems. Problem `hs2` is left out of these counts, since its known objective differs from the result of every solver.
 

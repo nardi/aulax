@@ -41,11 +41,11 @@ The [basic usage](guide/basic-usage.md) page explains this example step by step.
 
 ## Motivation
 
-If you have a JAX model and want to optimize it subject to constraints, there are few options. SciPy's `minimize` has constrained methods, but it runs on the CPU in NumPy, one problem at a time, and you can't differentiate through it. optimistix has well-built minimisers, but they are unconstrained. Constrained optimization has been an [open optimistix issue](https://github.com/patrick-kidger/optimistix/issues/45) since 2024.
+If you have a JAX model and want to optimize it subject to constraints, there are few options. SciPy's `minimize` has constrained methods, but it runs on the CPU in NumPy, one problem at a time, and you cannot differentiate through it. optimistix has well-built minimisers, but they are unconstrained. Constrained optimization has been an [open optimistix issue](https://github.com/patrick-kidger/optimistix/issues/45) since 2024.
 
 Several JAX libraries solve parts of this problem, each with different design choices than aulax:
 
-1. [jaxipm](https://github.com/johnviljoen/jaxipm) reimplements the IPOPT interior point method and is aimed at batches of small problems on one GPU. An interior point method factors a KKT matrix on every iteration. aulax only needs gradients, so its memory use is proportional to the number of variables and constraints, and it also works for a single problem too large to factor.
+1. [jaxipm](https://github.com/johnviljoen/jaxipm) reimplements the IPOPT interior point method and is aimed at batches of small problems on one GPU. An interior point method factors a KKT matrix on every iteration. aulax never forms a KKT matrix during the solve. With `LBFGS` or the matrix-free mode of `Newton`, its memory use is proportional to the number of variables and constraints, so it can also solve a single problem that is too large to factor.
 2. [jaxls](https://github.com/brentyi/jaxls) solves sparse nonlinear least-squares problems, like factor graphs, with Levenberg-Marquardt and an augmented Lagrangian for constraints. aulax takes a general objective instead of a sum of squares.
 3. [slsqp-jax](https://pypi.org/project/slsqp-jax/) implements SLSQP with a dense quasi-Newton Hessian, which suits small problems.
 

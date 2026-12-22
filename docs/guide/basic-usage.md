@@ -31,7 +31,7 @@ def closest_point(y, args, state):
     )
 ```
 
-We pass $p$ through `args` instead of writing it into the function, so the same function works for any target point. We don't use `state` here. It is used by problems that pass information from one evaluation to the next, which the [problem interface](problem-interface.md) page describes.
+We pass $p$ through `args` instead of writing it into the function, so the same function works for any target point. We do not use `state` here. It is used by problems that pass information from one evaluation to the next, which the [problem interface](problem-interface.md) page describes.
 
 ## Solver
 
