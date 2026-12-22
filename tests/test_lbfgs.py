@@ -8,7 +8,7 @@ from jaxtyping import Array, Float, Scalar
 from problems import hs28
 
 import aulax as alx
-from aulax._lbfgs import _LBFGSState
+from aulax._lbfgs import LBFGSState
 
 
 def rosenbrock(y: Float[Array, " 2"], args: None) -> tuple[Scalar, None]:
@@ -85,7 +85,7 @@ def test_state_has_gradient_and_aux_at_the_accepted_point():
         throw=False,
     )
     state = solution.state
-    assert isinstance(state, _LBFGSState)
+    assert isinstance(state, LBFGSState)
     np.testing.assert_allclose(
         state.f_info.grad, jax.grad(lambda y: function(y, None)[0])(solution.value)
     )
@@ -124,7 +124,7 @@ def test_gradient_at_a_variable_on_a_bound_is_not_halved():
         function, alx.LBFGS(rtol=1e-12, atol=1e-12), jnp.zeros(2), bounds
     )
     np.testing.assert_array_equal(solution.value, [2.0, -1.0])
-    assert isinstance(solution.state, _LBFGSState)
+    assert isinstance(solution.state, LBFGSState)
     # The gradient at the active bounds is 2 * (y - target), which is -4 and 6.
     np.testing.assert_allclose(solution.state.f_info.grad, [-4.0, 6.0])
 
@@ -327,7 +327,7 @@ def test_augmented_lagrangian_with_equality_constraint(hessian_reuse: str):
     assert solution.stats.infeasibility <= 1e-6
 
 
-def make_state_with_history(count: int) -> _LBFGSState:
+def make_state_with_history(count: int) -> LBFGSState:
     """Return a state of `alx.LBFGS` after a few steps on a quadratic."""
     solver = alx.LBFGS(history_length=4)
     y0 = jnp.array([1.0, 2.0])

@@ -1,3 +1,10 @@
+"""Contains the Hessian strategies for `Newton` and the trust-region steps they compute.
+
+A strategy selects how the Hessian of the augmented Lagrangian is represented, which can
+be dense, sparse or matrix-free. The linear algebra that depends on the representation
+is also in this module, and `_newton` contains the rest of the algorithm.
+"""
+
 import warnings
 from collections.abc import Callable
 from typing import Any, Protocol
@@ -11,6 +18,25 @@ import numpy as np
 from jax.experimental.sparse import BCOO
 from jax.flatten_util import ravel_pytree
 from jaxtyping import Array, Float, PyTree, Scalar
+
+
+__all__ = [
+    "AutoHessian",
+    "DenseHessian",
+    "DensePrepared",
+    "HessianStrategy",
+    "IdentityPreconditioner",
+    "Indices",
+    "JacobiPreconditioner",
+    "MatrixFreeHessian",
+    "Preconditioner",
+    "PreparedHessian",
+    "ProblemSparsity",
+    "SparseHessian",
+    "augmented_lagrangian_pattern",
+    "shifted_trust_region_step",
+    "trust_region_step",
+]
 
 
 class Indices:
@@ -440,7 +466,9 @@ def _without_debug_callbacks(function: Callable, sample: Array) -> Callable:
     return lambda flat: jax.core.eval_jaxpr(jaxpr, closed_jaxpr.consts, flat)[0]
 
 
-class _DensePrepared:
+class DensePrepared:
+    """The prepared Hessian of `DenseHessian`, which stores the full matrix."""
+
     mode = "dense"
 
     def __init__(self, size, dtype, eigendecomposition_limit):
@@ -695,7 +723,7 @@ class DenseHessian(eqx.Module):
     def prepare(self, fn: Callable, y: PyTree, args: PyTree) -> PreparedHessian:
         """Return the dense Hessian."""
         flat, _ = ravel_pytree(y)
-        return _DensePrepared(flat.size, flat.dtype, self.eigendecomposition_limit)
+        return DensePrepared(flat.size, flat.dtype, self.eigendecomposition_limit)
 
 
 class MatrixFreeHessian(eqx.Module):

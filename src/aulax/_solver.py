@@ -1,3 +1,9 @@
+"""Contains `AugmentedLagrangian`, the settings of the solver.
+
+The class selects the inner minimiser and the rules for a solve, and the defaults that
+depend on the inner minimiser. The loop that uses these settings is in `_minimise`.
+"""
+
 import math
 
 import equinox as eqx
@@ -23,6 +29,9 @@ from ._updates import (
     SafeguardedMultiplierUpdate,
     ToleranceSchedule,
 )
+
+
+__all__ = ["AugmentedLagrangian"]
 
 
 class AugmentedLagrangian(eqx.Module):

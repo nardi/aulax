@@ -1,3 +1,9 @@
+"""Contains helper functions for pytrees and dtypes that several modules use.
+
+The functions do not depend on any other module in the package, so every module can
+import them.
+"""
+
 import functools
 import operator
 from collections.abc import Callable
@@ -5,6 +11,16 @@ from collections.abc import Callable
 import jax
 import jax.numpy as jnp
 from jaxtyping import Array, ArrayLike, Bool, DTypeLike, PyTree, Scalar
+
+
+__all__ = [
+    "dtype_default",
+    "tree_any",
+    "tree_full_like",
+    "tree_max_norm",
+    "tree_sum",
+    "tree_where",
+]
 
 
 def dtype_default(

@@ -1,13 +1,38 @@
+"""Contains the types that describe a problem and its evaluation.
+
+The other modules share these types, so they are in a module that does not import any
+other module in the package.
+"""
+
 from typing import Generic, Protocol, TypeVar
 
 import equinox as eqx
 from jaxtyping import Array, Float, PyTree, Scalar
 
 
+__all__ = [
+    "Args",
+    "Aux",
+    "ConstraintTree",
+    "Constraints",
+    "Evaluation",
+    "ProblemFunction",
+    "State",
+    "Y",
+]
+
+
 Y = TypeVar("Y")
+"""The pytree of variables that `minimise` optimizes."""
+
 Args = TypeVar("Args")
+"""The pytree of parameters that a problem function receives."""
+
 State = TypeVar("State")
+"""The pytree that one evaluation returns and the next evaluation receives."""
+
 Aux = TypeVar("Aux")
+"""The pytree of extra outputs that the solution contains."""
 
 # `ProblemFunction` only takes `Y` and `Args` as inputs, so the type checker
 # requires them to be contravariant. `State` and `Aux` appear inside the

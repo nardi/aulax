@@ -1,3 +1,10 @@
+"""Contains the scaling of a problem and the rules that select it.
+
+A scaling multiplies the objective and the constraints by constant factors before the
+solve. The module contains both directions, so it also converts the multipliers back to
+the original units.
+"""
+
 import functools
 import math
 from collections.abc import Callable
@@ -11,6 +18,9 @@ from jaxtyping import Array, Float, PyTree, Scalar
 
 from ._misc import tree_max_norm
 from ._problem import Args, Constraints, Evaluation, ProblemFunction, State, Y
+
+
+__all__ = ["GradientScaling", "ProblemScaling", "Scaling"]
 
 
 class Scaling(eqx.Module):

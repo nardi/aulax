@@ -1,3 +1,10 @@
+"""Contains `minimise`, which solves a constrained problem.
+
+The module contains the solver loop and the implicit derivatives of the solution. The
+settings of the solver are in `_solver`, and the rules that the loop calls are in
+`_inner`, `_scaling` and `_updates`.
+"""
+
 import math
 from collections.abc import Callable
 from typing import Any, Generic
@@ -22,6 +29,9 @@ from ._misc import tree_full_like, tree_max_norm, tree_where
 from ._problem import Args, Aux, Constraints, Evaluation, ProblemFunction, State, Y
 from ._solution import RESULTS, Solution, Statistics
 from ._solver import AugmentedLagrangian
+
+
+__all__ = ["minimise"]
 
 
 class _InnerArgs(eqx.Module, Generic[Args, State]):
